@@ -56,12 +56,23 @@ var POPOVER_EDGE_GAP = 8;
 /** 높이 자동일 때 안쪽 내용 아래에 더하는 값 — 팝업 아래쪽 안쪽 여백(grpProfile 레이아웃 bottommargin 20) + 테두리 위아래 2px */
 var POPOVER_AUTO_HEIGHT_EXTRA = 22;
 
+/** 알림 배너(udcComNotifier) 위치 — 화면 하단에서 24px 위, 우측 deadline 패널(grpDeadline)에서 24px 왼쪽에 띄움. 크기는 내용(텍스트 + padding)에 맞춰 자동 */
+var NOTIFIER_GAP = 24;
+/** 배너 텍스트가 길어 위 위치에 다 들어가지 않으면(화면 유형과 상관없이) 좌우/하단 16px 만 떼고 폭을 화면에 맞춤 */
+var NOTIFIER_GAP_FIT = 16;
+
 /** 모바일 스크린 여부 */
 var mbMobile = false;
 /** 모바일에서 최상단에 떠 있는 패널 정보 {panel, parent, index, constraint, dim} (닫을 때 원래 위치로 복원). 없으면 null — 한 번에 하나만 열림 */
 var moMobilePanel = null;
 /** 떠 있는 헤더 팝업 정보 {pop, parent, index, constraint, dim} (닫을 때 원래 위치로 복원). 닫혀 있으면 null — 한 번에 하나만 열림 */
 var moPopover = null;
+/** 떠 있는 알림 배너(udcComNotifier). 닫혀 있으면 null */
+var mcNotifier = null;
+/** 창 크기 변경 / 가로 스크롤 시 배너 위치를 다시 맞추는 리스너를 등록했는지 여부 (한 번만 등록) */
+var mbNotifierResizeBound = false;
+/** 마지막으로 띄운 배너 기본 위치 ("오른쪽 여백/화면 폭"). 같으면 다시 띄우지 않음 */
+var msNotifierPlaceKey = "";
 
 
 /*******************************************************************************
@@ -137,6 +148,131 @@ function doApplyPanelColumns(pcBody) {
 	   컨트롤의 visible 이나 클래스로 숨기면 PC 로 돌아올 때 칸 배치가 어긋나므로 레이아웃의 칸 숨김을 사용 */
 	vcLayout.setColumnVisible(0, !mbMobile);
 	vcLayout.setColumnVisible(2, !mbMobile);
+
+	/* deadline 패널 폭이 바뀌었으므로 알림 배너 위치도 다시 맞춤 */
+	doPlaceNotifier();
+}
+
+/**
+ * 알림 배너(udcComNotifier)를 화면 오른쪽 아래에 띄운다. (이미 떠 있으면 아무것도 하지 않음)
+ * 배너의 닫기 버튼을 누르면 close 이벤트로 닫힌다.
+ */
+function doOpenNotifier() {
+	if (mcNotifier) return;
+
+	mcNotifier = new udc.pse.com.udcComNotifier();
+	mcNotifier.addEventListener("close", doCloseNotifier);
+
+	/* 창 크기가 바뀌거나 화면이 가로로 스크롤되면(앱 최소 폭보다 창이 좁을 때) deadline 패널이 보이는 위치가 달라지므로 다시 맞춤 (리스너는 한 번만) */
+	if (!mbNotifierResizeBound) {
+		mbNotifierResizeBound = true;
+		window.addEventListener("resize", function() {
+			doPlaceNotifier();
+		});
+		window.addEventListener("scroll", function() {
+			doPlaceNotifier();
+		});
+	}
+	doPlaceNotifier();
+}
+
+/**
+ * 알림 배너 기본 위치의 오른쪽 여백(브라우저 화면 오른쪽 끝 기준)을 구한다.
+ * 띄운 컨트롤은 브라우저 화면 기준(position: fixed)으로 놓이므로, 화면에 실제로 보이는 deadline 패널(grpDeadline)의 왼쪽 끝에서 24px 왼쪽으로 잡는다.
+ * - 창이 좁아(앱 최소 폭보다 좁음) deadline 패널이 일부만 보이면 보이는 부분의 왼쪽 끝 기준
+ * - deadline 패널이 화면 밖으로 완전히 벗어났거나, 모바일이라 숨겨졌으면 화면 오른쪽 끝에서 24px
+ * @return {Number} 오른쪽 여백(px)
+ */
+function doGetNotifierRight() {
+	var vnViewWidth = document.documentElement.clientWidth;
+	var vnDeadlineVisible = 0;
+
+	if (!mbMobile) {
+		/* getActualRect 는 화면 기준 좌표 (가로 스크롤이 반영됨) */
+		var voRect = app.lookup("grpDeadline").getActualRect();
+		vnDeadlineVisible = Math.max(0, Math.min(vnViewWidth - voRect.left, voRect.width));
+	}
+	return vnDeadlineVisible + NOTIFIER_GAP;
+}
+
+/**
+ * 떠 있는 알림 배너의 위치를 맞춘다. (배너가 떠 있지 않으면 아무것도 하지 않음)
+ * 패널 접힘/스크린 전환 직후에는 레이아웃이 아직 갱신되지 않았으므로, 갱신된 뒤(asyncExec)에 deadline 패널 위치를 잰다.
+ */
+function doPlaceNotifier() {
+	if (!mcNotifier) return;
+
+	var vcNotifier = mcNotifier;
+	cpr.core.DeferredUpdateManager.INSTANCE.asyncExec(function() {
+		doFloatNotifier(vcNotifier);
+	});
+}
+
+/**
+ * 알림 배너를 띄운다.
+ * - 기본: 하단에서 24px 위, 화면에 보이는 deadline 패널의 왼쪽 끝에서 24px 왼쪽 (doGetNotifierRight).
+ *         폭/높이를 지정하지 않아 배너 크기는 내용(텍스트 + padding)에 맞춰진다.
+ * - 텍스트가 길어 기본 위치에 다 들어가지 않으면(화면 유형과 상관없이): 좌우/하단 16px 만 떼고 폭을 화면에 맞춤.
+ *   텍스트는 줄바꿈되고 높이는 내용에 맞춰 늘어난다.
+ * 우선 기본 위치(내용 크기)로 띄운 뒤 실제 폭을 재서 판단하므로, 그 사이 깜빡임이 없도록 잠시 투명하게 둔다.
+ * 스크롤 중에는 자주 호출되므로, 오른쪽 여백과 화면 폭이 그대로면 다시 띄우지 않는다.
+ * @param {udc.pse.com.udcComNotifier} pcNotifier 띄울 알림 배너
+ */
+function doFloatNotifier(pcNotifier) {
+	/* 그 사이에 배너가 닫혔다면 아무것도 하지 않음 */
+	if (mcNotifier !== pcNotifier) return;
+
+	var vnRight = doGetNotifierRight();
+	var vsPlaceKey = vnRight + "/" + document.documentElement.clientWidth;
+	if (vsPlaceKey === msNotifierPlaceKey) return;
+	msNotifierPlaceKey = vsPlaceKey;
+
+	pcNotifier.style.css("opacity", "0");
+	app.floatControl(pcNotifier, {
+		right: vnRight + "px",
+		bottom: NOTIFIER_GAP + "px"
+	});
+
+	cpr.core.DeferredUpdateManager.INSTANCE.asyncExec(function() {
+		doFitNotifier(pcNotifier, vnRight);
+	});
+}
+
+/**
+ * 기본 위치로 띄운 알림 배너의 실제 폭을 재서, 화면에 다 들어가지 않으면 좌우/하단 16px 에 맞춰 화면 폭으로 다시 띄운다.
+ * (배너 왼쪽에 16px 도 남지 않으면 들어가지 않는 것으로 판단)
+ * @param {udc.pse.com.udcComNotifier} pcNotifier 기본 위치로 띄운 알림 배너
+ * @param {Number} pnRight 기본 위치의 오른쪽 여백(px)
+ */
+function doFitNotifier(pcNotifier, pnRight) {
+	/* 그 사이에 배너가 닫혔다면 아무것도 하지 않음 */
+	if (mcNotifier !== pcNotifier) return;
+
+	/* 띄운 컨트롤은 브라우저 화면 기준(position: fixed)으로 놓이므로, 앱 폭(최소 폭 때문에 화면보다 넓을 수 있음)이 아닌 브라우저 화면 폭과 비교한다.
+	   내용이 들어갈 자리보다 길면 배너는 화면 왼쪽 끝까지 늘어난 채 줄바꿈되므로 폭 + 오른쪽 여백이 화면 폭과 같아진다 */
+	var vnViewWidth = document.documentElement.clientWidth;
+	var vnWidth = pcNotifier.getActualRect().width;
+
+	if (vnWidth + pnRight + NOTIFIER_GAP_FIT > vnViewWidth) {
+		app.floatControl(pcNotifier, {
+			left: NOTIFIER_GAP_FIT + "px",
+			right: NOTIFIER_GAP_FIT + "px",
+			bottom: NOTIFIER_GAP_FIT + "px"
+		});
+	}
+	pcNotifier.style.css("opacity", "1");
+}
+
+/**
+ * 알림 배너를 닫는다. (배너의 닫기 버튼 close 이벤트에서 호출)
+ */
+function doCloseNotifier() {
+	if (!mcNotifier) return;
+
+	var vcNotifier = mcNotifier;
+	mcNotifier = null;
+	msNotifierPlaceKey = "";
+	app.getContainer().removeChild(vcNotifier, true);
 }
 
 /**
@@ -475,10 +611,12 @@ function onBodyScreenChange(e) {
  * 루트 컨테이너에서 load 이벤트 발생 시 호출.
  * 최초 렌더링 직후 현재 스크린이 모바일이면 모바일 구성을 적용한다. (screen-change 는 스크린이 바뀔 때만 발생)
  * 사이드 내비게이션의 모든 메뉴를 펼쳐 둔다.
+ * 알림 배너(udcComNotifier)를 화면 오른쪽 아래에 띄운다.
  */
 function onBodyLoad(e) {
 	doApplyMobileLayout(app.targetScreen.name == SCREEN_MOBILE);
 	doExpandAllMenus();
+	doOpenNotifier();
 }
 
 /*

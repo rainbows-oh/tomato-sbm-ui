@@ -1,0 +1,41 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:cl="http://tomatosystem.co.kr/cleopatra" xmlns:std="http://tomatosystem.co.kr/cleopatra/studio" std:sid="html-cc5a0654" version="1.0.6209">
+  <head std:sid="head-fefb1d6e">
+    <screen std:sid="screen-04c38993" id="EXB-FULL" name="EXB-FULL" width="1024px" height="768px" useCustomWidth="false" useCustomHeight="false" customHeight="600" customWidth="800" active="true"/>
+    <screen std:sid="screen-0191ef57" id="EXB-DIV" name="EXB-DIV" width="768px" height="768px" useCustomWidth="false" useCustomHeight="false" customHeight="600" customWidth="800"/>
+    <screen std:sid="screen-c0946e3d" id="EXB-PART" name="EXB-PART" width="0px" height="768px" useCustomWidth="true" useCustomHeight="false" customHeight="600" customWidth="360"/>
+    <cl:model std:sid="model-adaca81b"/>
+    <cl:appspec>
+      <cl:event name="close" type="cpr.events.CUIEvent" std:desc="닫기 버튼 클릭 시 발생하는 이벤트"/>
+    </cl:appspec>
+  </head>
+  <body std:sid="body-6625db41" style="top:0px; left:0px; width:400px; height:75px;" class="notifier-banner">
+    <cl:group std:sid="group-0ae0f510" id="grp1">
+      <cl:verticaldata std:sid="v-data-13d1013c" width="300px" height="20px" autosize="height"/>
+      <cl:output std:sid="output-0cd83490" id="opt1" class="txt" value="Company information update is awaiting your approval.">
+        <cl:formdata std:sid="f-data-7f478339" row="0" col="0"/>
+      </cl:output>
+      <cl:button std:sid="button-a427a427" id="btn2" class="icon btn-close" value="" icon="0">
+        <cl:listener std:sid="listener-7c1e4a92" name="click" handler="onBtn2Click"/>
+        <cl:formdata std:sid="f-data-5d5cbf44" valign="TOP" width="20" height="20" row="0" col="1"/>
+      </cl:button>
+      <cl:formlayout std:sid="f-layout-e52541c7" scrollable="false" hspace="16px" vspace="0px" top-margin="0px" right-margin="0px" bottom-margin="0px" left-margin="0px">
+        <cl:rows length="20" unit="PIXEL" autoSizing="true" syncminlength="false"/>
+        <cl:columns length="1" unit="FRACTION" shadetype="NONE" shadecolor="transparent"/>
+        <cl:columns length="20" unit="PIXEL"/>
+      </cl:formlayout>
+    </cl:group>
+    <cl:group std:sid="group-be155c5c" id="grp2">
+      <cl:verticaldata std:sid="v-data-0a09d51f" width="245px" height="20px" autosize="both"/>
+      <cl:button std:sid="button-5cb74d6a" id="btn1" class="review" value="Review Update">
+        <cl:flowlayoutdata std:sid="f-data-9b980b8d" width="129px" height="20px" autosize="both"/>
+      </cl:button>
+      <cl:flowlayout std:sid="f-layout-393dd6f0"/>
+    </cl:group>
+    <cl:verticallayout std:sid="v-layout-b453099f" spacing="6"/>
+  </body>
+  <std:studiosetting>
+    <std:hruler/>
+    <std:vruler/>
+  </std:studiosetting>
+</html>
